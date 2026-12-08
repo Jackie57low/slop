@@ -1,0 +1,47 @@
+es(data)
+      .flat()
+      .sort((a, b) => a.ms - b.ms || a.ts - b.ts)
+      .slice(0, 5);
+  }
+
+  function updateBest() {
+    const mine = (loadScores()[state.diffKey] || [])[0];
+    bestEl.textContent = mine ? fmt(mine.ms) : "–";
+  }
+
+  function renderLeaderboard() {
+    scoresOl.innerHTML = "";
+    const list = allSorted(null);
+    scoresEmpty.style.display = list.length ? "none" : "block";
+    btnClearScores.style.display = list.length ? "inline-block" : "none";
+    list.forEach(function (s, i) {
+      const li = document.createElement("li");
+      li.innerHTML =
+        '<span><b>' + (i + 1) + '.</b> ' + fmt(s.ms) + '</span>' +
+        '<span class="scoreMeta">' + s.diff.replace(/\b\w/g, c => c.toUpperCase()) +
+        ' · ' + new Date(s.ts).toLocaleDateString() + '</span>';
+      scoresOl.appendChild(li);
+    });
+  }
+
+  function renderStats() {
+    timerEl.textContent = fmt(state.elapsedMs);
+    flagsEl.textContent = state.mines - state.flagsUsed;
+    updateBest();
+  }
+
+  
+
+===TICK===
+function tick() {
+    if (state.paused || !state.started) return;
+    const now = performance.now();
+    state.elapsedMs = now - state.tStart + (state.pausedOffset || 0);
+    timerEl.textContent = fmt(state.elapsedMs);
+  }
+
+  function stopTimer(finalize) {
+    if (state.timerId) { clearInterval(state.timerId); state.timerId = null; }
+    if (finalize && !state.over) {
+      const now = performance.now();
+      state.elapsedMs = now - state.tStart

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Bingo Blast</title>
+<style>
+  :root{
+    --bg:#0b1020;
+    --panel:rgba(255,255,255,.06);
+    --line:rgba(255,255,255,.14);
+    --txt:#e9f0ff;
+    --dim:#9aa7c7;
+    --green:#22d372;
+    --gold:#ffc857;
+    --pink:#ff5d8f;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    min-height:100vh;
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    color:var(--txt);
+    background:radial-gradient(1200px 700px at 15% -10%, #1b2a5e 0%, transparent 60%),
+               radial-gradient(900px 600px at 90% 10%, #3a1f4d 0%, transparent 55%),
+               linear-gradient(#0b1020,#070a18);
+    padding:18px;
+  }
+  h1{margin:0;font-size:clamp(22px,4vw,34px);letter-spacing:.5px}
+  .sub{color:var(--dim);font-size:13px;margin-top:6px}
+
+  header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-bottom:18px}
+  .controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+  button{
+    border:none;border-radius:14px;padding:12px 20px;font-size:15px;font-weight:700;
+    cursor:pointer;color:#fff;transition:transform .12s ease, filter .12s ease,
+    box-shadow .12s ease;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px var(--line);
+  }
+  button:hover{transform:translateY(-2px);filter:brightness(1.12)}
+  button:active{transform:translateY(0)}
+  button.primary{
+    background:linear-gradient(135deg,#1f8cff,#7d2dff);
+    box-shadow:0 12px 26px rgba(45,90,255,.35), inset 0 0 0 1px rgba(255,255,255,.25);
+  }
+  button.primary.pulse{animation:pulse 1.4s ease infinite}
+  @keyframes pulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.3)}}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  .chip-btn{font-family:ui-monospace,Consolas,monospace;font-size:14px}
+
+  .layout{display:flex;gap:20px;align-items:start;flex-wrap:wrap}
+
+  /* board */
+  .board-wrap{flex:1;min-width:320px}
+  .board{
+    width:100%;max-width:470px;aspect-ratio:1;display:grid;
+    grid-template-columns:repeat(5,1fr);gap:8px;
+  }
+  .cell{
+    position:relative;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(#fdfefe,#e6edf7);
+    border-radius:14px;font-size:clamp(17px,3.2vw,30px);font-weight:800;color:#2a3550;
+    box-shadow:inset 0 2px 0 #fff, 0 3px 6px rgba(0,0,0,.25);
+    transition:transform .15s ease;
+    user-select:none;
+  }
+  .cell.marked{
+    background:linear-gradient(#38f0a4,#12b874);color:#fff;
+    animation:pop .35s cubic-bezier(.2,.9,.3,1.4);
+    box-shadow:0 0 22px rgba(46,240,170,.45), inset 0 2px 0 rgba(255,255,255,.6);
+  }
+  @keyframes pop{0%{transform:scale(1)}55%{transform:scale(1.16)}100%{transform:scale(1)}}
+  .cell.marked::after{
+    content:"✔";position:absolute;top:4px;right:7px;font-size:.45em;color:#0f2b21;
+    font-weight:900;
+  }
+  .cell.free{
+    background:linear-gradient(#fff6da,#ffd98a);color:#b8860b;
+    box-shadow:0 0 18px rgba(255,200,87,.4), inset 0 2px 0 #fff;
+  }
+  .cell.ping{animation:ping .5s ease}
+  @keyframes ping{0%,100%{transform:scale(1);box-shadow:inset 0 2px 0 #fff}50%{transform:scale(1.2);box-shadow:0 0 30px rgba(255,93,143,.9)}}
+
+  /* panel */
+  .panel{flex:0 1 300px;min-width:260px;background:var(--panel);border-radius:18px;padding:16px;box-shadow:inset 0 0 0 1px var(--line)}
+  .roundbar{display:flex;align-items:center;gap:10px;margin-bottom:14px}
+  .roundnum{font-size:20px;font-weight:800;color:var(--gold)}
+  .pips{display:flex;gap:6px}
+  .pip{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.18)}
+  .pip.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+
+  .score{display:flex;justify-content:space-between;align-items:center;padding:12px 14px;border-radius:12px;background:rgba(0,0,0,.25);margin-bottom:14px}
+  .score small{color:var(--dim)}
+  .score b{font-size:26px;font-family:ui-monospace,Consolas,monospace;color:var(--green)}
+
+  .nowbox{text-align:center;padding:14px;border-radius:14px;background:rgba(0,0,0,.3);margin-bottom:12px}
+  .nowlabel{color:var(--dim);font-size:12px;letter-spacing:2px;text-transform:uppercase}
+  .current{
+    width:88px;height:88px;margin:10px auto;display:flex;align-items:center;justify-content:center;
+    border-radius:50%;font-size:36px;font-weight:900;background:radial-gradient(circle at 30% 25%,#fff,#b7c4e0);
+    color:#2a3550;box-shadow:0 10px 24px rgba(0,0,0,.35);
+  }
+  .current.calling{animation:spinpop .4s ease}
+  @keyframes spinpop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+  .calls{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;max-height:78px;overflow:auto}
+  .cchip{
+    min-width:34px;padding:5px 7px;text-align:center;border-radius:9px;font-size:13px;
+    font-family:ui-monospace,Consolas,monospace;background:rgba(255,255,255,.08);color:#cfe;
+  }
+  .cchip.hit{background:var(--green);color:#033b26;font-weight:700}
+
+  .log{height:150px;overflow:auto;border-radius:12px;padding:10px;background:rgba(0,0,0,.28);
+    font-family:ui-monospace,Consolas,monospace;font-size:13px;line-height:1.6}
+  .log div{color:#9fb4d9}
+  .log b.hit{color:#7fffc0}
+  .log b.bingo{color:var(--gold);font-weight:800}
+
+  /* overlay */
+  .overlay{
+    position:fixed;inset:0;display:none;align-items:center;justify-content:center;
+    background:rgba(4,7,18,.86);backdrop-filter:blur(6px);padding:20px;z-index:20;
+  }
+  .overlay.show{display:flex}
+  .overcard{
+    background:linear-gradient(#191f3d,#0e1329);border-radius:22px;padding:28px 34px;text-align:center;
+    box-shadow:inset 0 0 0 1px var(--line), 0 20px 50px rgba(0,0,0,.6);max-width:440px;width:100%;
+  }
+  .overcard h2{margin:0 0 6px;font-size:28px}
+  .finalbig{font-size:56px;font-family:ui-monospace,Consolas,monospace;color:var(--green);margin:8px 0;text-shadow:0 0 30px rgba(46,240,170,.5)}
+  table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14px}
+  td,th{padding:8px 10px;text-align:right;border-bottom:1px solid rgba(255,255,255,.08)}
+  th:first-child,td:first-child{text-align:left;color:var(--dim)}
+
+  #fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:15}
+  .confetti{position:absolute;top:-24px;width:9px;height:16px;border-radius:3px;animation:fall linear forwards}
+  @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
+  @media (max-width:560px){.layout{flex-direction:column}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>🎯 BINGO BLAST</h1>
+    <div class="sub">New random card every round · numbers 0–50 · center is free · 3 rounds per game</div>
+  </div>
+  <div class="controls">
+    <button id="speedBtn" class="chip-btn" title="Change calling speed">⏩ 1x</button>
+    <button id="soundBtn" class="chip-btn" title="Toggle sound">🔊</button>
+    <button id="startBtn" class="primary pulse">Start Round</button>
+  </div>
+</header>
+
+<div class="layout">
+  <div class="board-wrap">
+    <div id="board" class="board"></div>
+  </div>
+
+  <div class="panel">
+    <div class="roundbar">
+      <span class="roundnum" id="roundLabel">Ready</span>
+      <div class="pips" id="pips"><span class="pip"></span><span class="pip"></span><span class="pip"></span></div>
+    </div>
+
+    <div class="score">
+      <div>
+        <small>Total points</small><br />
+        <b id="total">0</b>
+      </div>
+      <div style="text-align:right">
+        <small>This round</small><br />
+        <b id="roundScore" style="font-size:18px">0</b>
+      </div>
+    </div>
+
+    <div class="nowbox">
+      <div class="nowlabel">Now calling</div>
+      <div id="current" class="current" aria-live="polite">–</div>
+      <div class="calls" id="calledList"></div>
+    </div>
+
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<div id="fx"></div>
+
+<div class="overlay" id="overlay">
+  <div class="overcard">
+    <h2>Game Over!</h2>
+    <div style="color:var(--dim);font-size:13px">Total points</div>
+    <div class="finalbig" id="finalTotal">0</div>
+    <div id="rating" style="color:var(--gold);font-size:15px;min-height:24px;margin-top:6px"></div>
+    <table id="breakdown"></table>
+    <button class="primary" onclick="restart()">Play Again</button>
+  </div>
+</div>
+
+<script>
+/* ============ SETTINGS (tweak here) ============ */
+const CONFIG = {
+  MIN_NUM: 0,
+  MAX_NUM: 50,      // numbers 0-50 inclusive
+  GRID: 5,          // 5x5 card
+  CALLS_PER_ROUND: 20,
+  ROUNDS_TOTAL: 3,
+  POINTS_PER_MARK: 5,
+  BINGO_BONUS: 15   // awarded once per round, when a line is first completed
+};
+const BASE_MS = 700;         // ms between calls at 1x speed
+const SPEEDS = [1, 2, 4];    // fast-forward multipliers
+/* ================================================= */
+
+const FREE = "★";
+let state = freshState();
+
+function freshState(){
+  return {
+    card: [], marks: Array(25).fill(false), pool: [], history: [],
+    calledCount: 0, roundActive: false, speedIdx: 0,
+    totalPoints: 0, roundScores: [], roundStats: [], bingoGiven: false,
+    soundOn: true, timer: null, roundNo: 0, over: false
+  };
+}
+
+/* ---------- helpers ---------- */
+const $ = id => document.getElementById(id);
+function log(html){ const d=document.createElement('div'); d.innerHTML=html; $('log').appendChild(d); $('log').scrollTop=$('log').scrollHeight; }
+function randInt(max){ return Math.floor(Math.random()*(max+1)); }
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=randInt(i); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+
+/* ---------- audio ---------- */
+let actx = null;
+function beep(freq, ms, type='sine', gain=0.06){
+  if(!state.soundOn) return;
+  try{
+    actx = actx || new (window.AudioContext||window.webkitAudioContext)();
+    const o = actx.createOscillator(), g = actx.createGain();
+    o.type=type; o.frequency.value=freq; g.gain.value=gain;
+    g.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + ms/1000);
+    o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + ms/1000);
+  }catch(e){}
+}
+const fanfare = () => [523,659,784,1046].forEach((f,i)=>setTimeout(()=>beep(f,220,'triangle',0.07), i*110));
+
+/* ---------- card ---------- */
+function makeCard(){
+  const nums = shuffle(Array.from({length: CONFIG.MAX_NUM - CONFIG.MIN_NUM + 1}, (_,i)=>i+CONFIG.MIN_NUM))
+                .slice(0,25);
+  state.card = nums.map((n,i)=> i===12 ? FREE : n); // index 12 = middle cell
+}
+function renderBoard(){
+  const b = $('board'); b.innerHTML='';
+  state.card.forEach((val,i)=>{
+    const c = document.createElement('div');
+    c.className = 'cell';
+    if(val === FREE){ c.classList.add('free','marked'); c.textContent = FREE; }
+    else c.textContent = val;
+    c.dataset.idx = i;
+    b.appendChild(c);
+  });
+}
+
+/* ---------- scoring ---------- */
+let roundStartTotal = 0;
+function setScores(){ $('total').textContent = state.totalPoints; }
+function updateRoundScore(){ $('roundScore').textContent = state.totalPoints - roundStartTotal; }
+
+/* ---------- calling ---------- */
+function startRound(){
+  if(state.roundActive || state.over) return;
+  clearTimeout(state.timer);
+
+  state.roundNo++;
+  roundStartTotal = state.totalPoints;
+  state.card = []; state.marks = Array(25).fill(false);
+  state.pool = shuffle(Array.from({length: CONFIG.MAX_NUM - CONFIG.MIN_NUM + 1}, (_,i)=>i+CONFIG.MIN_NUM));
+  state.history = []; state.calledCount = 0; state.bingoGiven = false;
+
+  makeCard(); renderBoard(); updatePips();
+  $('roundLabel').textContent = 'Round ' + state.roundNo + ' of ' + CONFIG.ROUNDS_TOTAL;
+  $('calledList').innerHTML = '';
+  log('▶ <b style="color:#fff">Round ' + state.roundNo + '</b> started — new card generated.');
+
+  const btn = $('startBtn');
+  btn.textContent = 'Round in progress…'; btn.disabled = true; btn.classList.remove('pulse');
+  $('current').textContent = '–';
+
+  state.roundActive = true;
+  beep(400,120,'sine',0.05);
+  scheduleCall();
+}
+
+function scheduleCall(){ clearTimeout(state.timer); state.timer = setTimeout(callOne, BASE_MS / SPEEDS[state.speedIdx]); }
+
+function callOne(){
+  if(!state.roundActive) return;
+  const n = state.pool.shift();
+  state.calledCount++;
+  showCurrent(n);
+  beep(700 + (n%2)*120, 90, 'triangle', 0.04);
+
+  const idx = state.card.indexOf(n);
+  let markedNow = false;
+  if(idx !== -1 && !state.marks[idx]){ markCell(idx); markedNow = true; }
+
+  if(markedNow){
+    state.marks[idx] = true;
+    state.totalPoints += CONFIG.POINTS_PER_MARK;
+    log('✔ Marked <b class="hit">' + n + '</b> · +' + CONFIG.POINTS_PER_MARK + ' pts');
+    beep(1046,150,'triangle',0.06);
+  }
+
+  state.history.push({n, hit: idx !== -1});
+  renderHistory();
+  updateRoundScore();
+
+  checkBingo();             // re-check after each call: a fresh mark can complete a line
+
+  if(state.calledCount < CONFIG.CALLS_PER_ROUND) scheduleCall();
+  else finishRound();
+}
+
+function markCell(i){ $('board').children[i].classList.add('marked'); }
+
+function showCurrent(n){ const el = $('current'); el.textContent = n; el.classList.remove('calling'); void el.offsetWidth; el.classList.add('calling'); }
+function renderHistory(){
+  const html = state.history.map(h=>'<span class="cchip'+(h.hit?' hit':'')+'">' + h.n + '</span>').reverse().join('');
+  $('calledList').innerHTML = html;
+}
+
+/* ---------- bingo detection (free center counts as filled) ---------- */
+function isFilled(i){ return state.marks[i] || state.card[i] === FREE; }
+function checkBingo(){
+  if(state.bingoGiven) return;
+  const lines = [];
+  for(let r=0;r<5;r++) lines.push([r*5,r*5+1,r*5+2,r*5+3,r*5+4]);
+  for(let c=0;c<5;c++) lines.push([c,c+5,c+10,c+15,c+20]);
+  lines.push([0,6,12,18,24], [4,8,12,16,20]);
+
+  for(const line of lines){
+    if(line.every(i=>isFilled(i))){
+      state.bingoGiven = true;
+      state.totalPoints += CONFIG.BINGO_BONUS;
+      log('🎉 <b class="bingo">BINGO!</b> +' + CONFIG.BINGO_BONUS + ' bonus pts');
+      updateRoundScore(); fanfare(); confetti(30);
+      document.querySelectorAll('.board .cell.marked').forEach(c=>c.style.filter='drop-shadow(0 0 12px #38f0a4)');
+      return;
+    }
+  }
+}
+
+function finishRound(){
+  state.roundActive = false;
+  clearTimeout(state.timer);
+  const marked = state.marks.filter(Boolean).length;   // the free center is never marked by a call
+  state.roundScores[state.roundNo - 1] = state.totalPoints - roundStartTotal;
+  state.roundStats[state.roundNo - 1]  = { marks: marked, bingo: state.bingoGiven };
+  log('⏹ Round ' + state.roundNo + ' ended — <b class="hit">' + marked + '</b> / 25 cells marked.');
+
+  const btn = $('startBtn');
+  if(state.roundNo >= CONFIG.ROUNDS_TOTAL){
+    state.over = true;
+    btn.textContent = 'Show Final Score'; btn.disabled = false; btn.classList.remove('pulse');
+    log('🏁 All <b class="hit">' + CONFIG.ROUNDS_TOTAL + '</b> rounds played — press <b style="color:#fff">Show Final Score</b>.');
+  } else {
+    btn.textContent = 'Start Round ' + (state.roundNo + 1); btn.disabled = false; btn.classList.add('pulse');
+  }
+}
+
+function onStart(){ if(state.over){ endGame(); return; } startRound(); }
+function rating(pts){
+  if(pts >= 200) return '⭐⭐⭐ Legend of the cards!';
+  if(pts >= 165) return '⭐⭐ Sharp shooter';
+  if(pts >= 125) return '⭐ Nice run — keep it up';
+  if(pts > 0)    return 'A bit of luck went a long way';
+  return 'Barely scored — try again!';
+}
+
+function endGame(){
+  $('finalTotal').textContent = state.totalPoints;
+  $('rating').textContent = rating(state.totalPoints);
+  let rows = '<tr><th>Round</th><th>Marks</th><th>Bingo</th><th>Points</th></tr>';
+  state.roundScores.forEach((pts,i)=>{
+    const s = state.roundStats[i] || { marks: '—', bingo: false };
+    rows += `<tr><td>Round ${i+1}</td><td>${s.marks}</td><td>${s.bingo ? '✔' : '—'}</td><td style="color:var(--green)">+${pts}</td></tr>`;
+  });
+  $('breakdown').innerHTML = rows;
+  $('overlay').classList.add('show');
+  confetti(60); fanfare();
+}
+
+function restart(){
+  $('overlay').classList.remove('show');
+  const old = state.soundOn, sp = state.speedIdx;
+  state = freshState(); state.soundOn = old; state.speedIdx = sp;
+  roundStartTotal = 0;
+  $('roundLabel').textContent='Ready'; updatePips(); setScores(); updateRoundScore();
+  $('current').textContent='–'; $('calledList').innerHTML=''; $('log').innerHTML='';
+  makeCard(); renderBoard();   // show a sample card behind the scene
+  log('Game reset. Press <b style="color:#fff">Start Round</b>.');
+}
+
+/* ---------- speed / sound ---------- */
+function cycleSpeed(){
+  state.speedIdx = (state.speedIdx + 1) % SPEEDS.length;
+  $('speedBtn').textContent = '⏩ ' + SPEEDS[state.speedIdx] + 'x';
+  if(state.roundActive){ clearTimeout(state.timer); scheduleCall(); }
+}
+function toggleSound(){
+  state.soundOn = !state.soundOn;
+  $('soundBtn').textContent = state.soundOn ? '🔊' : '🔇';
+}
+
+/* ---------- fx ---------- */
+function confetti(n){
+  const cols=['#38f0a4','#ffc857','#ff5d8f','#1f8cff','#ffffff'];
+  for(let i=0;i<n;i++){
+    const s=document.createElement('div'); s.className='confetti';
+    s.style.left = Math.random()*100 + 'vw';
+    s.style.background = cols[randInt(cols.length-1)];
+    s.style.animationDuration = (1.4 + Math.random()*1.2) + 's';
+    s.style.animationDelay = (Math.random()*0.6) + 's';
+    $('fx').appendChild(s);
+    s.addEventListener('animationend', ()=>s.remove());
+  }
+}
+
+/* ---------- init ---------- */
+function updatePips(){ [...$('pips').children].forEach((p,i)=> p.classList.toggle('on', i < state.roundNo)); }
+makeCard(); renderBoard(); setScores(); updateRoundScore();
+log('Press <b style="color:#fff">Start Round</b> to play. Each round draws a fresh 5×5 card and calls ' + CONFIG.CALLS_PER_ROUND + ' numbers.');
+
+$('startBtn').addEventListener('click', onStart);
+$('speedBtn').addEventListener('click', cycleSpeed);
+$('soundBtn').addEventListener('click', toggleSound);
+</script>
+</body>
+</html>
